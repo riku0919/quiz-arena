@@ -1,6 +1,7 @@
 import {
   CATEGORIES,
   DIFFICULTIES,
+  getSubcategories,
   getQuestionsByFilter,
   loadCustomQuestions,
   saveCustomQuestions,
@@ -34,6 +35,7 @@ const state = {
   settings: {
     gameMode: 'all_answer',
     category: 'all',
+    subCategory: 'all',
     difficulty: 'all',
     count: '10',
     timeLimit: 15,
@@ -135,13 +137,47 @@ function populateDifficultySelect() {
   });
 }
 
+function populateSubcategorySelect(categoryId, selectedSub = 'all') {
+  const group = $('setting-subcategory-group');
+  const select = $('setting-subcategory');
+  const subs = getSubcategories(categoryId);
+  if (!subs || subs.length === 0) {
+    group.classList.add('hidden');
+    select.innerHTML = '<option value="all">すべて</option>';
+    select.value = 'all';
+    return;
+  }
+
+  const diff = $('setting-difficulty').value || 'all';
+  group.classList.remove('hidden');
+  select.innerHTML = '';
+
+  const allCount = getQuestionsByFilter(categoryId, diff, 'all').length;
+  const optAll = document.createElement('option');
+  optAll.value = 'all';
+  optAll.textContent = `🎯 すべての分野 (${allCount}問)`;
+  select.appendChild(optAll);
+
+  subs.forEach((s) => {
+    const cnt = getQuestionsByFilter(categoryId, diff, s.id).length;
+    const opt = document.createElement('option');
+    opt.value = s.id;
+    opt.textContent = `${s.icon} ${s.label} (${cnt}問)`;
+    select.appendChild(opt);
+  });
+
+  const valid = selectedSub === 'all' || subs.some((s) => s.id === selectedSub);
+  select.value = valid ? selectedSub : 'all';
+}
+
 function updateAvailableQuestionCount() {
   const cat = $('setting-category').value || 'all';
+  const sub = $('setting-subcategory')?.value || 'all';
   const diff = $('setting-difficulty').value || 'all';
-  const count = getQuestionsByFilter(cat, diff).length;
+  const count = getQuestionsByFilter(cat, diff, sub).length;
   $('setting-question-avail').textContent = `この条件の登録問題数: ${count}問`;
 
-  const createCount = getQuestionsByFilter('all', state.createDifficulty).length;
+  const createCount = getQuestionsByFilter('all', state.createDifficulty, 'all').length;
   const createAvailEl = $('create-question-avail');
   if (createAvailEl) {
     createAvailEl.textContent = `出題候補: ${createCount}問（ロビーでジャンル変更もOK）`;
@@ -251,12 +287,19 @@ function bindEvents() {
   });
 
   // 設定変更（ホストのみ）
-  ['setting-game-mode', 'setting-category', 'setting-difficulty', 'setting-count', 'setting-time'].forEach((id) => {
+  ['setting-game-mode', 'setting-category', 'setting-subcategory', 'setting-difficulty', 'setting-count', 'setting-time'].forEach((id) => {
     $(id).addEventListener('change', () => {
       if (state.role !== 'host') return;
+      const cat = $('setting-category').value;
+      if (id === 'setting-category') {
+        populateSubcategorySelect(cat, 'all');
+      } else if (id === 'setting-difficulty') {
+        populateSubcategorySelect(cat, $('setting-subcategory').value || 'all');
+      }
       state.settings = {
         gameMode: $('setting-game-mode').value,
-        category: $('setting-category').value,
+        category: cat,
+        subCategory: $('setting-subcategory').value || 'all',
         difficulty: $('setting-difficulty').value,
         count: $('setting-count').value,
         timeLimit: Number($('setting-time').value),
@@ -372,9 +415,11 @@ function createRoom() {
   ];
   $('setting-game-mode').value = state.createGameMode;
   $('setting-difficulty').value = state.createDifficulty;
+  populateSubcategorySelect($('setting-category').value, 'all');
   state.settings = {
     gameMode: state.createGameMode,
     category: $('setting-category').value,
+    subCategory: 'all',
     difficulty: state.createDifficulty,
     count: $('setting-count').value,
     timeLimit: Number($('setting-time').value),
@@ -566,7 +611,12 @@ function broadcastLobbyState() {
 
 function hostStartGame() {
   if (state.role !== 'host') return;
-  const deck = prepareQuizDeck(state.settings.category, state.settings.difficulty, state.settings.count);
+  const deck = prepareQuizDeck(
+    state.settings.category,
+    state.settings.difficulty,
+    state.settings.count,
+    state.settings.subCategory || 'all'
+  );
   if (deck.length === 0) {
     toast('選択されたジャンル・難易度に問題がありません。条件を変更するか自作問題を追加してください。', 'error');
     return;
@@ -616,6 +666,7 @@ function hostSendQuestion() {
     totalQuestions: state.totalQuestions,
     gameMode: state.settings.gameMode || 'all_answer',
     category: q.category,
+    subCategory: q.subCategory || null,
     difficulty: q.difficulty,
     question: q.question,
     choices: q.choices,
@@ -1112,6 +1163,7 @@ function renderLobby() {
   $('setting-game-mode').value = state.settings.gameMode || 'all_answer';
   $('setting-category').value = state.settings.category;
   $('setting-difficulty').value = state.settings.difficulty || 'all';
+  populateSubcategorySelect(state.settings.category, state.settings.subCategory || 'all');
   $('setting-count').value = String(state.settings.count);
   $('setting-time').value = String(state.settings.timeLimit);
   updateAvailableQuestionCount();
@@ -1178,7 +1230,7 @@ function applyQuestion(msg) {
   showPhase('QUESTION');
 
   $('quiz-progress').textContent = `第 ${msg.questionIndex + 1} / ${msg.totalQuestions} 問`;
-  $('quiz-category').textContent = getCategoryLabel(msg.category);
+  $('quiz-category').textContent = getCategoryLabel(msg.category, msg.subCategory);
   const diffId = normalizeDifficulty(msg.difficulty);
   const diffMeta = getDifficultyMeta(diffId);
   const diffBadge = $('quiz-difficulty');

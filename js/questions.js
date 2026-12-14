@@ -1,4 +1,5 @@
-// 4400問のデフォルト問題パック統合＆自作問題管理モジュール（全11ジャンル × 各400問）
+// 4400問のデフォルト問題パック統合＆自作問題管理モジュール（全11ジャンル × 26詳細分野）
+import { classifySubcategory, getSubcategories, getSubcategoryMeta } from './subcategories.js';
 import { GENERAL_QUESTIONS } from './data/general.js';
 import { GENERAL_EXT_QUESTIONS } from './data/general_ext.js';
 import { GENERAL_EXP_QUESTIONS } from './data/general_exp.js';
@@ -146,23 +147,35 @@ export function isValidQuestion(q) {
   );
 }
 
+const CLASSIFIED_DEFAULTS = DEFAULT_QUESTIONS.map((q) => ({
+  ...q,
+  isCustom: false,
+  subCategory: classifySubcategory(q),
+}));
+
 export function getAllQuestions() {
-  const custom = loadCustomQuestions().map((q) => ({
-    ...q,
-    isCustom: true,
-    category: q.category || 'custom',
-    difficulty: normalizeDifficulty(q.difficulty),
-  }));
-  const defaults = DEFAULT_QUESTIONS.map((q) => ({ ...q, isCustom: false }));
-  return [...custom, ...defaults];
+  const custom = loadCustomQuestions().map((q) => {
+    const cat = q.category || 'custom';
+    return {
+      ...q,
+      isCustom: true,
+      category: cat,
+      difficulty: normalizeDifficulty(q.difficulty),
+      subCategory: classifySubcategory({ ...q, category: cat }),
+    };
+  });
+  return [...custom, ...CLASSIFIED_DEFAULTS];
 }
 
-export function getQuestionsByFilter(categoryId = 'all', difficultyId = 'all') {
+export function getQuestionsByFilter(categoryId = 'all', difficultyId = 'all', subCategoryId = 'all') {
   let pool = getAllQuestions();
   if (categoryId === 'custom') {
     pool = pool.filter((q) => q.isCustom);
   } else if (categoryId !== 'all') {
     pool = pool.filter((q) => q.category === categoryId);
+    if (subCategoryId && subCategoryId !== 'all') {
+      pool = pool.filter((q) => q.subCategory === subCategoryId);
+    }
   }
 
   if (difficultyId && difficultyId !== 'all') {
@@ -174,8 +187,8 @@ export function getQuestionsByFilter(categoryId = 'all', difficultyId = 'all') {
 /**
  * 出題用に問題と選択肢をシャッフルしたコピーを返す
  */
-export function prepareQuizDeck(categoryId, difficultyId, count) {
-  const pool = [...getQuestionsByFilter(categoryId, difficultyId)];
+export function prepareQuizDeck(categoryId, difficultyId, count, subCategoryId = 'all') {
+  const pool = [...getQuestionsByFilter(categoryId, difficultyId, subCategoryId)];
   shuffleArray(pool);
   const selected = count === 'all' ? pool : pool.slice(0, Number(count));
 
@@ -188,6 +201,7 @@ export function prepareQuizDeck(categoryId, difficultyId, count) {
     return {
       id: q.id,
       category: q.category,
+      subCategory: q.subCategory || null,
       difficulty: q.difficulty || 'medium',
       question: q.question,
       choices: indexed.map((c) => c.text),
@@ -204,10 +218,17 @@ function shuffleArray(arr) {
   }
 }
 
-export function getCategoryLabel(categoryId) {
+export function getCategoryLabel(categoryId, subCategoryId = null) {
   const found = CATEGORIES.find((c) => c.id === categoryId);
-  return found ? `${found.icon} ${found.label}` : '💡 クイズ';
+  const base = found ? `${found.icon} ${found.label}` : '💡 クイズ';
+  if (subCategoryId) {
+    const sub = getSubcategoryMeta(categoryId, subCategoryId);
+    if (sub) return `${sub.icon} ${sub.label}`;
+  }
+  return base;
 }
+
+export { getSubcategories, getSubcategoryMeta };
 
 export function getDifficultyMeta(difficultyId) {
   const found = DIFFICULTIES.find((d) => d.id === difficultyId);
