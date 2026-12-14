@@ -65,6 +65,19 @@ export const DIFFICULTIES = [
   { id: 'expert', label: '超上級（鬼ムズ）', short: '超上級', icon: '🟣' },
 ];
 
+export const ALL_DIFFICULTY_IDS = ['easy', 'medium', 'hard', 'expert'];
+
+export function normalizeDifficultyList(selection) {
+  if (Array.isArray(selection)) {
+    const valid = ALL_DIFFICULTY_IDS.filter((id) => selection.includes(id));
+    return valid.length > 0 ? valid : [...ALL_DIFFICULTY_IDS];
+  }
+  if (typeof selection === 'string' && ALL_DIFFICULTY_IDS.includes(selection)) {
+    return [selection];
+  }
+  return [...ALL_DIFFICULTY_IDS];
+}
+
 export const DEFAULT_QUESTIONS = [
   ...GENERAL_QUESTIONS,
   ...GENERAL_EXT_QUESTIONS,
@@ -167,7 +180,7 @@ export function getAllQuestions() {
   return [...custom, ...CLASSIFIED_DEFAULTS];
 }
 
-export function getQuestionsByFilter(categoryId = 'all', difficultyId = 'all', subCategoryId = 'all') {
+export function getQuestionsByFilter(categoryId = 'all', difficultySelection = 'all', subCategoryId = 'all') {
   let pool = getAllQuestions();
   if (categoryId === 'custom') {
     pool = pool.filter((q) => q.isCustom);
@@ -178,8 +191,13 @@ export function getQuestionsByFilter(categoryId = 'all', difficultyId = 'all', s
     }
   }
 
-  if (difficultyId && difficultyId !== 'all') {
-    pool = pool.filter((q) => q.difficulty === difficultyId);
+  if (Array.isArray(difficultySelection)) {
+    const allowed = normalizeDifficultyList(difficultySelection);
+    if (allowed.length < ALL_DIFFICULTY_IDS.length) {
+      pool = pool.filter((q) => allowed.includes(q.difficulty));
+    }
+  } else if (difficultySelection && difficultySelection !== 'all') {
+    pool = pool.filter((q) => q.difficulty === difficultySelection);
   }
   return pool;
 }
@@ -187,8 +205,8 @@ export function getQuestionsByFilter(categoryId = 'all', difficultyId = 'all', s
 /**
  * 出題用に問題と選択肢をシャッフルしたコピーを返す
  */
-export function prepareQuizDeck(categoryId, difficultyId, count, subCategoryId = 'all') {
-  const pool = [...getQuestionsByFilter(categoryId, difficultyId, subCategoryId)];
+export function prepareQuizDeck(categoryId, difficultySelection, count, subCategoryId = 'all') {
+  const pool = [...getQuestionsByFilter(categoryId, difficultySelection, subCategoryId)];
   shuffleArray(pool);
   const selected = count === 'all' ? pool : pool.slice(0, Number(count));
 

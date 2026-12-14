@@ -1,12 +1,13 @@
 import {
   CATEGORIES,
-  DIFFICULTIES,
+  ALL_DIFFICULTY_IDS,
   getSubcategories,
   getQuestionsByFilter,
   loadCustomQuestions,
   saveCustomQuestions,
   isValidQuestion,
   normalizeDifficulty,
+  normalizeDifficultyList,
   prepareQuizDeck,
   getCategoryLabel,
   getDifficultyMeta,
@@ -25,7 +26,7 @@ const state = {
   myAvatar: localStorage.getItem('quiz_party_avatar') || AVATARS[0],
   mode: 'online', // 'online' | 'local'
   createGameMode: 'all_answer', // 'all_answer' | 'buzzer'
-  createDifficulty: 'all', // ルーム作成前にホーム画面で選択した難易度
+  createDifficulties: [...ALL_DIFFICULTY_IDS], // ホーム画面で選択中の難易度配列
   role: null, // 'host' | 'client' | null
   roomCode: null,
   network: null,
@@ -36,7 +37,7 @@ const state = {
     gameMode: 'all_answer',
     category: 'all',
     subCategory: 'all',
-    difficulty: 'all',
+    difficulties: [...ALL_DIFFICULTY_IDS],
     count: '10',
     timeLimit: 15,
   },
@@ -88,7 +89,8 @@ const views = {
 function init() {
   renderAvatarPicker();
   populateCategorySelect();
-  populateDifficultySelect();
+  renderDifficultyChips('create-difficulty-picker', state.createDifficulties);
+  renderDifficultyChips('lobby-difficulty-picker', state.settings.difficulties);
   $('input-nickname').value = state.myName;
   bindEvents();
   parseInviteUrl();
@@ -126,14 +128,32 @@ function populateCategorySelect() {
   });
 }
 
-function populateDifficultySelect() {
-  const select = $('setting-difficulty');
-  select.innerHTML = '';
-  DIFFICULTIES.forEach((diff) => {
-    const opt = document.createElement('option');
-    opt.value = diff.id;
-    opt.textContent = `${diff.icon} ${diff.label}`;
-    select.appendChild(opt);
+function toggleDifficultySelection(currentList, clickedDiff) {
+  const normalized = normalizeDifficultyList(currentList);
+  if (clickedDiff === 'all') {
+    return [...ALL_DIFFICULTY_IDS];
+  }
+  const has = normalized.includes(clickedDiff);
+  if (has) {
+    if (normalized.length <= 1) {
+      toast('最低1つの難易度を選択してください。', 'error');
+      return normalized;
+    }
+    return normalized.filter((d) => d !== clickedDiff);
+  }
+  return ALL_DIFFICULTY_IDS.filter((d) => normalized.includes(d) || d === clickedDiff);
+}
+
+function renderDifficultyChips(containerId, selectedList) {
+  const selected = normalizeDifficultyList(selectedList);
+  const isAll = selected.length === ALL_DIFFICULTY_IDS.length;
+  document.querySelectorAll(`#${containerId} .diff-chip`).forEach((btn) => {
+    const diff = btn.dataset.diff;
+    if (diff === 'all') {
+      btn.classList.toggle('active', isAll);
+    } else {
+      btn.classList.toggle('active', selected.includes(diff));
+    }
   });
 }
 
@@ -148,18 +168,18 @@ function populateSubcategorySelect(categoryId, selectedSub = 'all') {
     return;
   }
 
-  const diff = $('setting-difficulty').value || 'all';
+  const diffs = normalizeDifficultyList(state.settings.difficulties);
   group.classList.remove('hidden');
   select.innerHTML = '';
 
-  const allCount = getQuestionsByFilter(categoryId, diff, 'all').length;
+  const allCount = getQuestionsByFilter(categoryId, diffs, 'all').length;
   const optAll = document.createElement('option');
   optAll.value = 'all';
   optAll.textContent = `🎯 すべての分野 (${allCount}問)`;
   select.appendChild(optAll);
 
   subs.forEach((s) => {
-    const cnt = getQuestionsByFilter(categoryId, diff, s.id).length;
+    const cnt = getQuestionsByFilter(categoryId, diffs, s.id).length;
     const opt = document.createElement('option');
     opt.value = s.id;
     opt.textContent = `${s.icon} ${s.label} (${cnt}問)`;
@@ -173,11 +193,11 @@ function populateSubcategorySelect(categoryId, selectedSub = 'all') {
 function updateAvailableQuestionCount() {
   const cat = $('setting-category').value || 'all';
   const sub = $('setting-subcategory')?.value || 'all';
-  const diff = $('setting-difficulty').value || 'all';
-  const count = getQuestionsByFilter(cat, diff, sub).length;
+  const diffs = normalizeDifficultyList(state.settings.difficulties);
+  const count = getQuestionsByFilter(cat, diffs, sub).length;
   $('setting-question-avail').textContent = `この条件の登録問題数: ${count}問`;
 
-  const createCount = getQuestionsByFilter('all', state.createDifficulty, 'all').length;
+  const createCount = getQuestionsByFilter('all', state.createDifficulties, 'all').length;
   const createAvailEl = $('create-question-avail');
   if (createAvailEl) {
     createAvailEl.textContent = `出題候補: ${createCount}問（ロビーでジャンル変更もOK）`;
@@ -224,15 +244,30 @@ function bindEvents() {
     });
   });
 
-  // ルーム作成時の難易度選択チップ
+  // ルーム作成時の難易度選択チップ（複数選択）
   document.querySelectorAll('#create-difficulty-picker .diff-chip').forEach((btn) => {
     btn.addEventListener('click', () => {
       sound.click();
-      state.createDifficulty = btn.dataset.diff || 'all';
-      document.querySelectorAll('#create-difficulty-picker .diff-chip').forEach((b) => {
-        b.classList.toggle('active', b === btn);
-      });
+      state.createDifficulties = toggleDifficultySelection(state.createDifficulties, btn.dataset.diff);
+      renderDifficultyChips('create-difficulty-picker', state.createDifficulties);
       updateAvailableQuestionCount();
+    });
+  });
+
+  // ロビーの難易度選択チップ（複数選択・ホストのみ）
+  document.querySelectorAll('#lobby-difficulty-picker .diff-chip').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (state.role !== 'host') return;
+      sound.click();
+      const nextDiffs = toggleDifficultySelection(state.settings.difficulties, btn.dataset.diff);
+      state.settings = {
+        ...state.settings,
+        difficulties: nextDiffs,
+      };
+      renderDifficultyChips('lobby-difficulty-picker', nextDiffs);
+      populateSubcategorySelect($('setting-category').value, $('setting-subcategory').value || 'all');
+      updateAvailableQuestionCount();
+      broadcastLobbyState();
     });
   });
 
@@ -287,20 +322,18 @@ function bindEvents() {
   });
 
   // 設定変更（ホストのみ）
-  ['setting-game-mode', 'setting-category', 'setting-subcategory', 'setting-difficulty', 'setting-count', 'setting-time'].forEach((id) => {
+  ['setting-game-mode', 'setting-category', 'setting-subcategory', 'setting-count', 'setting-time'].forEach((id) => {
     $(id).addEventListener('change', () => {
       if (state.role !== 'host') return;
       const cat = $('setting-category').value;
       if (id === 'setting-category') {
         populateSubcategorySelect(cat, 'all');
-      } else if (id === 'setting-difficulty') {
-        populateSubcategorySelect(cat, $('setting-subcategory').value || 'all');
       }
       state.settings = {
         gameMode: $('setting-game-mode').value,
         category: cat,
         subCategory: $('setting-subcategory').value || 'all',
-        difficulty: $('setting-difficulty').value,
+        difficulties: normalizeDifficultyList(state.settings.difficulties),
         count: $('setting-count').value,
         timeLimit: Number($('setting-time').value),
       };
@@ -414,16 +447,16 @@ function createRoom() {
     },
   ];
   $('setting-game-mode').value = state.createGameMode;
-  $('setting-difficulty').value = state.createDifficulty;
-  populateSubcategorySelect($('setting-category').value, 'all');
   state.settings = {
     gameMode: state.createGameMode,
     category: $('setting-category').value,
     subCategory: 'all',
-    difficulty: state.createDifficulty,
+    difficulties: [...state.createDifficulties],
     count: $('setting-count').value,
     timeLimit: Number($('setting-time').value),
   };
+  renderDifficultyChips('lobby-difficulty-picker', state.settings.difficulties);
+  populateSubcategorySelect($('setting-category').value, 'all');
 
   $('btn-create-room').disabled = true;
   $('btn-create-room').textContent = '作成中...';
@@ -613,7 +646,7 @@ function hostStartGame() {
   if (state.role !== 'host') return;
   const deck = prepareQuizDeck(
     state.settings.category,
-    state.settings.difficulty,
+    normalizeDifficultyList(state.settings.difficulties),
     state.settings.count,
     state.settings.subCategory || 'all'
   );
@@ -1160,9 +1193,11 @@ function renderLobby() {
   $('lobby-player-count').textContent = String(state.players.length);
 
   // 設定の同期
+  const syncedDiffs = normalizeDifficultyList(state.settings.difficulties ?? state.settings.difficulty);
+  state.settings.difficulties = syncedDiffs;
   $('setting-game-mode').value = state.settings.gameMode || 'all_answer';
   $('setting-category').value = state.settings.category;
-  $('setting-difficulty').value = state.settings.difficulty || 'all';
+  renderDifficultyChips('lobby-difficulty-picker', syncedDiffs);
   populateSubcategorySelect(state.settings.category, state.settings.subCategory || 'all');
   $('setting-count').value = String(state.settings.count);
   $('setting-time').value = String(state.settings.timeLimit);

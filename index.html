@@ -68,13 +68,13 @@
               <button type="button" class="diff-chip active" data-gamemode="all_answer">📝 全員4択</button>
               <button type="button" class="diff-chip" data-gamemode="buzzer">🚨 早押しクイズ</button>
             </div>
-            <span class="create-diff-label">難易度を選ぶ</span>
+            <span class="create-diff-label">難易度を選ぶ（複数選択OK）</span>
             <div id="create-difficulty-picker" class="diff-chip-group" role="group" aria-label="ルームの難易度">
-              <button type="button" class="diff-chip diff-chip-full active" data-diff="all">🎯 ミックス（全難易度）</button>
-              <button type="button" class="diff-chip" data-diff="easy">🟢 初級</button>
-              <button type="button" class="diff-chip" data-diff="medium">🟡 中級</button>
-              <button type="button" class="diff-chip" data-diff="hard">🔴 上級</button>
-              <button type="button" class="diff-chip" data-diff="expert">🟣 超上級</button>
+              <button type="button" class="diff-chip diff-chip-full active" data-diff="all">🎯 全選択（ミックス）</button>
+              <button type="button" class="diff-chip active" data-diff="easy">🟢 初級</button>
+              <button type="button" class="diff-chip active" data-diff="medium">🟡 中級</button>
+              <button type="button" class="diff-chip active" data-diff="hard">🔴 上級</button>
+              <button type="button" class="diff-chip active" data-diff="expert">🟣 超上級</button>
             </div>
             <small id="create-question-avail" class="field-note"></small>
           </div>
@@ -144,8 +144,14 @@
               <select id="setting-subcategory" class="host-control"></select>
             </div>
             <div class="field-group">
-              <label for="setting-difficulty">難易度</label>
-              <select id="setting-difficulty" class="host-control"></select>
+              <label>難易度（複数選択OK）</label>
+              <div id="lobby-difficulty-picker" class="diff-chip-group" role="group" aria-label="ロビーの難易度">
+                <button type="button" class="diff-chip diff-chip-full host-control active" data-diff="all">🎯 全選択（ミックス）</button>
+                <button type="button" class="diff-chip host-control active" data-diff="easy">🟢 初級</button>
+                <button type="button" class="diff-chip host-control active" data-diff="medium">🟡 中級</button>
+                <button type="button" class="diff-chip host-control active" data-diff="hard">🔴 上級</button>
+                <button type="button" class="diff-chip host-control active" data-diff="expert">🟣 超上級</button>
+              </div>
               <small id="setting-question-avail" class="field-note"></small>
             </div>
             <div class="field-group">
