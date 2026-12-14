@@ -115,6 +115,10 @@
             <div class="field-group">
               <label for="setting-category">出題ジャンル</label>
               <select id="setting-category" class="host-control"></select>
+            </div>
+            <div class="field-group">
+              <label for="setting-difficulty">難易度</label>
+              <select id="setting-difficulty" class="host-control"></select>
               <small id="setting-question-avail" class="field-note"></small>
             </div>
             <div class="field-group">
@@ -123,6 +127,8 @@
                 <option value="5">5問（サクッと）</option>
                 <option value="10" selected>10問（標準）</option>
                 <option value="15">15問（たっぷり）</option>
+                <option value="20">20問（ロング）</option>
+                <option value="30">30問（マラソン）</option>
                 <option value="all">全問</option>
               </select>
             </div>
@@ -157,6 +163,7 @@
         <div class="hud-left">
           <span id="quiz-progress" class="pill">第 1 / 10 問</span>
           <span id="quiz-category" class="pill pill-muted">💡 雑学</span>
+          <span id="quiz-difficulty" class="pill pill-diff-medium">🟡 中級</span>
         </div>
         <div class="hud-center">
           <div class="timer-circle" id="timer-circle">
@@ -242,16 +249,26 @@
         <!-- 作成・編集フォーム -->
         <form id="editor-form" class="editor-form">
           <input type="hidden" id="ed-id" />
-          <div class="field-group">
-            <label for="ed-category">ジャンル</label>
-            <select id="ed-category">
-              <option value="custom">✏️ 自作問題</option>
-              <option value="general">💡 雑学・一般常識</option>
-              <option value="it">💻 IT・テクノロジー</option>
-              <option value="science">🔬 科学・自然</option>
-              <option value="world">🌍 地理・歴史</option>
-              <option value="culture">🎬 エンタメ・文化</option>
-            </select>
+          <div class="editor-meta-row">
+            <div class="field-group">
+              <label for="ed-category">ジャンル</label>
+              <select id="ed-category">
+                <option value="custom">✏️ 自作問題</option>
+                <option value="general">💡 雑学・一般常識</option>
+                <option value="it">💻 IT・テクノロジー</option>
+                <option value="science">🔬 科学・自然</option>
+                <option value="world">🌍 地理・歴史</option>
+                <option value="culture">🎬 エンタメ・文化</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label for="ed-difficulty">難易度</label>
+              <select id="ed-difficulty">
+                <option value="easy">🟢 初級（かんたん）</option>
+                <option value="medium" selected>🟡 中級（ふつう）</option>
+                <option value="hard">🔴 上級（むずかしい）</option>
+              </select>
+            </div>
           </div>
 
           <div class="field-group">

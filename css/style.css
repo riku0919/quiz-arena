@@ -633,6 +633,24 @@ select:disabled {
   color: var(--gold);
 }
 
+.pill-diff-easy {
+  background: rgba(34, 197, 94, 0.16);
+  border-color: rgba(34, 197, 94, 0.45);
+  color: #86efac;
+}
+
+.pill-diff-medium {
+  background: rgba(245, 158, 11, 0.18);
+  border-color: rgba(245, 158, 11, 0.45);
+  color: #fde68a;
+}
+
+.pill-diff-hard {
+  background: rgba(239, 68, 68, 0.18);
+  border-color: rgba(239, 68, 68, 0.48);
+  color: #fca5a5;
+}
+
 .timer-circle {
   width: 58px;
   height: 58px;
@@ -1016,6 +1034,12 @@ select:disabled {
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+
+.editor-meta-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
 }
 
 .choices-editor {

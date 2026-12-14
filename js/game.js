@@ -1,11 +1,14 @@
 import {
   CATEGORIES,
-  getQuestionsByCategory,
+  DIFFICULTIES,
+  getQuestionsByFilter,
   loadCustomQuestions,
   saveCustomQuestions,
   isValidQuestion,
+  normalizeDifficulty,
   prepareQuizDeck,
   getCategoryLabel,
+  getDifficultyMeta,
 } from './questions.js';
 import { HostNetwork, ClientNetwork, generateRoomCode, generateClientId } from './network.js';
 import { sound } from './sound.js';
@@ -28,6 +31,7 @@ const state = {
   phase: 'HOME', // HOME | LOBBY | COUNTDOWN | QUESTION | REVEAL | LEADERBOARD | RESULTS
   settings: {
     category: 'all',
+    difficulty: 'all',
     count: '10',
     timeLimit: 15,
   },
@@ -67,6 +71,7 @@ const views = {
 function init() {
   renderAvatarPicker();
   populateCategorySelect();
+  populateDifficultySelect();
   $('input-nickname').value = state.myName;
   bindEvents();
   parseInviteUrl();
@@ -104,10 +109,22 @@ function populateCategorySelect() {
   });
 }
 
+function populateDifficultySelect() {
+  const select = $('setting-difficulty');
+  select.innerHTML = '';
+  DIFFICULTIES.forEach((diff) => {
+    const opt = document.createElement('option');
+    opt.value = diff.id;
+    opt.textContent = `${diff.icon} ${diff.label}`;
+    select.appendChild(opt);
+  });
+}
+
 function updateAvailableQuestionCount() {
   const cat = $('setting-category').value || 'all';
-  const count = getQuestionsByCategory(cat).length;
-  $('setting-question-avail').textContent = `このジャンルの登録問題数: ${count}問`;
+  const diff = $('setting-difficulty').value || 'all';
+  const count = getQuestionsByFilter(cat, diff).length;
+  $('setting-question-avail').textContent = `この条件の登録問題数: ${count}問`;
 }
 
 function parseInviteUrl() {
@@ -190,11 +207,12 @@ function bindEvents() {
   });
 
   // 設定変更（ホストのみ）
-  ['setting-category', 'setting-count', 'setting-time'].forEach((id) => {
+  ['setting-category', 'setting-difficulty', 'setting-count', 'setting-time'].forEach((id) => {
     $(id).addEventListener('change', () => {
       if (state.role !== 'host') return;
       state.settings = {
         category: $('setting-category').value,
+        difficulty: $('setting-difficulty').value,
         count: $('setting-count').value,
         timeLimit: Number($('setting-time').value),
       };
@@ -289,6 +307,7 @@ function createRoom() {
   ];
   state.settings = {
     category: $('setting-category').value,
+    difficulty: $('setting-difficulty').value,
     count: $('setting-count').value,
     timeLimit: Number($('setting-time').value),
   };
@@ -472,9 +491,9 @@ function broadcastLobbyState() {
 
 function hostStartGame() {
   if (state.role !== 'host') return;
-  const deck = prepareQuizDeck(state.settings.category, state.settings.count);
+  const deck = prepareQuizDeck(state.settings.category, state.settings.difficulty, state.settings.count);
   if (deck.length === 0) {
-    toast('選択されたジャンルに問題がありません。別のジャンルを選ぶか、自作問題を追加してください。', 'error');
+    toast('選択されたジャンル・難易度に問題がありません。条件を変更するか自作問題を追加してください。', 'error');
     return;
   }
 
@@ -521,6 +540,7 @@ function hostSendQuestion() {
     questionIndex: state.questionIndex,
     totalQuestions: state.totalQuestions,
     category: q.category,
+    difficulty: q.difficulty,
     question: q.question,
     choices: q.choices,
     timeLimit: state.settings.timeLimit,
@@ -790,6 +810,7 @@ function renderLobby() {
 
   // 設定の同期
   $('setting-category').value = state.settings.category;
+  $('setting-difficulty').value = state.settings.difficulty || 'all';
   $('setting-count').value = String(state.settings.count);
   $('setting-time').value = String(state.settings.timeLimit);
   updateAvailableQuestionCount();
@@ -856,6 +877,11 @@ function applyQuestion(msg) {
 
   $('quiz-progress').textContent = `第 ${msg.questionIndex + 1} / ${msg.totalQuestions} 問`;
   $('quiz-category').textContent = getCategoryLabel(msg.category);
+  const diffId = normalizeDifficulty(msg.difficulty);
+  const diffMeta = getDifficultyMeta(diffId);
+  const diffBadge = $('quiz-difficulty');
+  diffBadge.textContent = `${diffMeta.icon} ${diffMeta.short}`;
+  diffBadge.className = `pill pill-diff-${diffId}`;
   $('question-text').textContent = msg.question;
   $('reveal-panel').classList.add('hidden');
   updateAnsweredCountUI(0, msg.totalPlayers);
@@ -1089,6 +1115,7 @@ function bindEditorEvents() {
     e.preventDefault();
     const editId = $('ed-id').value;
     const category = $('ed-category').value;
+    const difficulty = normalizeDifficulty($('ed-difficulty').value);
     const question = $('ed-question').value.trim();
     const choices = [0, 1, 2, 3].map((i) => $(`ed-choice-${i}`).value.trim());
     const answerIndex = Number(document.querySelector('input[name="ed-answer"]:checked').value);
@@ -1097,6 +1124,7 @@ function bindEditorEvents() {
     const item = {
       id: editId || 'custom-' + Date.now(),
       category,
+      difficulty,
       question,
       choices,
       answerIndex,
@@ -1185,10 +1213,11 @@ function renderEditorList() {
   list.forEach((q) => {
     const li = document.createElement('li');
     li.className = 'ed-item';
+    const diffMeta = getDifficultyMeta(normalizeDifficulty(q.difficulty));
     li.innerHTML = `
       <div>
         <div class="ed-item-q">${escapeHtml(q.question)}</div>
-        <div class="ed-item-meta">${getCategoryLabel(q.category)} ／ 正解: ${escapeHtml(q.choices[q.answerIndex])}</div>
+        <div class="ed-item-meta">${getCategoryLabel(q.category)} ／ ${diffMeta.icon} ${diffMeta.short} ／ 正解: ${escapeHtml(q.choices[q.answerIndex])}</div>
       </div>
       <div class="ed-item-actions">
         <button type="button" class="btn btn-ghost btn-xs btn-ed-edit">編集</button>
@@ -1210,6 +1239,7 @@ function renderEditorList() {
 function loadIntoEditorForm(q) {
   $('ed-id').value = q.id;
   $('ed-category').value = q.category || 'custom';
+  $('ed-difficulty').value = normalizeDifficulty(q.difficulty);
   $('ed-question').value = q.question;
   q.choices.forEach((c, i) => {
     $(`ed-choice-${i}`).value = c;
