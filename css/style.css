@@ -392,10 +392,20 @@ select:disabled {
   box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.22);
 }
 
+.diff-chip-full {
+  grid-column: 1 / -1;
+}
+
 .diff-chip.active[data-diff='hard'] {
   background: rgba(239, 68, 68, 0.24);
   border-color: #ef4444;
   box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.24);
+}
+
+.diff-chip.active[data-diff='expert'] {
+  background: rgba(168, 85, 247, 0.28);
+  border-color: #a855f7;
+  box-shadow: 0 0 0 2px rgba(168, 85, 247, 0.28);
 }
 
 .join-row {
@@ -712,6 +722,12 @@ select:disabled {
   background: rgba(239, 68, 68, 0.18);
   border-color: rgba(239, 68, 68, 0.48);
   color: #fca5a5;
+}
+
+.pill-diff-expert {
+  background: rgba(168, 85, 247, 0.24);
+  border-color: rgba(192, 132, 252, 0.55);
+  color: #e9d5ff;
 }
 
 .timer-circle {

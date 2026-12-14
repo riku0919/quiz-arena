@@ -65,10 +65,11 @@
           <div class="create-difficulty-box">
             <span class="create-diff-label">難易度を選ぶ</span>
             <div id="create-difficulty-picker" class="diff-chip-group" role="group" aria-label="ルームの難易度">
-              <button type="button" class="diff-chip active" data-diff="all">🎯 ミックス</button>
+              <button type="button" class="diff-chip diff-chip-full active" data-diff="all">🎯 ミックス（全難易度）</button>
               <button type="button" class="diff-chip" data-diff="easy">🟢 初級</button>
               <button type="button" class="diff-chip" data-diff="medium">🟡 中級</button>
               <button type="button" class="diff-chip" data-diff="hard">🔴 上級</button>
+              <button type="button" class="diff-chip" data-diff="expert">🟣 超上級</button>
             </div>
             <small id="create-question-avail" class="field-note"></small>
           </div>
@@ -283,6 +284,7 @@
                 <option value="easy">🟢 初級（かんたん）</option>
                 <option value="medium" selected>🟡 中級（ふつう）</option>
                 <option value="hard">🔴 上級（むずかしい）</option>
+                <option value="expert">🟣 超上級（鬼ムズ）</option>
               </select>
             </div>
           </div>
