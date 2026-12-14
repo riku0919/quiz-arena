@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>QUIZ ARENA - マルチプレイ早押しクイズ</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
+</head>
+<body>
+  <div class="bg-glow"></div>
+  <canvas id="confetti-canvas"></canvas>
+
+  <!-- ヘッダー -->
+  <header class="topbar">
+    <div class="brand" id="brand-logo" title="ホームへ戻る">
+      <span class="brand-badge">⚡</span>
+      <span class="brand-text">QUIZ ARENA</span>
+    </div>
+    <div class="topbar-actions">
+      <button id="btn-open-editor" class="btn btn-ghost btn-sm" type="button">✏️ 自作問題エディタ</button>
+      <button id="btn-mute" class="btn btn-ghost btn-sm" type="button" aria-label="サウンド切替">🔊</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- トースト通知 -->
+    <div id="toast-container" class="toast-container"></div>
+
+    <!-- 1. ホーム画面 -->
+    <section id="view-home" class="view active">
+      <div class="hero">
+        <span class="hero-pill">MULTIPLAYER 4-CHOICE QUIZ</span>
+        <h1 class="hero-title">みんなで早押し<br /><span class="gradient-text">リアルタイムクイズ対戦</span></h1>
+        <p class="hero-sub">ルームコードを共有して友達とすぐ対戦！早押しボーナス＆連続コンボで頂点を目指そう。</p>
+      </div>
+
+      <div class="card profile-card">
+        <div class="profile-row">
+          <div class="field-group">
+            <label for="input-nickname">プレイヤー名</label>
+            <input id="input-nickname" type="text" maxlength="14" placeholder="なまえを入力" autocomplete="off" />
+          </div>
+          <div class="field-group">
+            <label>アバター</label>
+            <div id="avatar-picker" class="avatar-picker"></div>
+          </div>
+        </div>
+
+        <div class="mode-toggle-row">
+          <span class="mode-label">通信モード:</span>
+          <div class="segmented" role="group" aria-label="通信モード">
+            <button type="button" class="seg-btn active" data-mode="online">🌐 オンライン対戦（別端末OK）</button>
+            <button type="button" class="seg-btn" data-mode="local">💻 ローカル対戦（同一ブラウザ別タブ）</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="home-grid">
+        <!-- ルーム作成 -->
+        <div class="card action-card">
+          <div class="card-icon">👑</div>
+          <h2>ルームをつくる</h2>
+          <p>ホストとして部屋を作成し、ルールや出題ジャンルを選んでみんなを招待します。</p>
+          <button id="btn-create-room" class="btn btn-primary btn-lg btn-block" type="button">ルームを作成</button>
+        </div>
+
+        <!-- ルーム参加 -->
+        <div class="card action-card">
+          <div class="card-icon">🚀</div>
+          <h2>ルームに参加</h2>
+          <p>ホストから教えてもらった4文字のルームコードを入力して参加します。</p>
+          <div class="join-row">
+            <input id="input-room-code" type="text" maxlength="4" placeholder="ABCD" autocomplete="off" class="code-input" />
+            <button id="btn-join-room" class="btn btn-accent btn-lg" type="button">参加する</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. ロビー画面 -->
+    <section id="view-lobby" class="view">
+      <div class="lobby-header card">
+        <div class="room-code-box">
+          <span class="room-code-label">ルームコード</span>
+          <div class="room-code-value-row">
+            <span id="lobby-room-code" class="room-code-value">----</span>
+            <button id="btn-copy-code" class="btn btn-ghost btn-sm" type="button">📋 コードコピー</button>
+            <button id="btn-copy-link" class="btn btn-ghost btn-sm" type="button">🔗 招待URLコピー</button>
+          </div>
+          <span id="lobby-mode-badge" class="mode-badge">🌐 オンライン対戦</span>
+        </div>
+        <div class="lobby-top-right">
+          <button id="btn-leave-room" class="btn btn-danger-ghost btn-sm" type="button">退出する</button>
+        </div>
+      </div>
+
+      <div class="lobby-grid">
+        <!-- 参加者一覧 -->
+        <div class="card">
+          <div class="section-head">
+            <h3>参加者 (<span id="lobby-player-count">0</span>人)</h3>
+            <button id="btn-add-bot" class="btn btn-ghost btn-sm host-only" type="button">🤖 CPU追加</button>
+          </div>
+          <ul id="lobby-player-list" class="player-list"></ul>
+          <p class="hint-text" id="lobby-hint">ホストがゲームを開始するのを待っています...</p>
+        </div>
+
+        <!-- ルール設定 -->
+        <div class="card">
+          <div class="section-head">
+            <h3>ゲーム設定</h3>
+          </div>
+          <div class="settings-form">
+            <div class="field-group">
+              <label for="setting-category">出題ジャンル</label>
+              <select id="setting-category" class="host-control"></select>
+              <small id="setting-question-avail" class="field-note"></small>
+            </div>
+            <div class="field-group">
+              <label for="setting-count">出題数</label>
+              <select id="setting-count" class="host-control">
+                <option value="5">5問（サクッと）</option>
+                <option value="10" selected>10問（標準）</option>
+                <option value="15">15問（たっぷり）</option>
+                <option value="all">全問</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label for="setting-time">制限時間（1問あたり）</label>
+              <select id="setting-time" class="host-control">
+                <option value="10">10秒（超早押し）</option>
+                <option value="15" selected>15秒（標準）</option>
+                <option value="20">20秒（じっくり）</option>
+                <option value="30">30秒（ゆったり）</option>
+              </select>
+            </div>
+          </div>
+          <button id="btn-start-game" class="btn btn-primary btn-lg btn-block host-only" type="button">
+            🎮 ゲームスタート！
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. カウントダウン画面 -->
+    <section id="view-countdown" class="view view-center">
+      <div class="countdown-wrap">
+        <p class="countdown-sub" id="countdown-label">まもなく開始！</p>
+        <div id="countdown-number" class="countdown-number">3</div>
+      </div>
+    </section>
+
+    <!-- 4. 問題出題・正解発表画面 -->
+    <section id="view-question" class="view">
+      <div class="quiz-hud">
+        <div class="hud-left">
+          <span id="quiz-progress" class="pill">第 1 / 10 問</span>
+          <span id="quiz-category" class="pill pill-muted">💡 雑学</span>
+        </div>
+        <div class="hud-center">
+          <div class="timer-circle" id="timer-circle">
+            <span id="timer-text">15</span>
+          </div>
+        </div>
+        <div class="hud-right">
+          <span id="quiz-answered-count" class="pill">回答済 0 / 0</span>
+          <span id="quiz-my-score" class="pill pill-gold">0 pts</span>
+        </div>
+      </div>
+
+      <div class="timer-bar-track">
+        <div id="timer-bar-fill" class="timer-bar-fill"></div>
+      </div>
+
+      <div class="card question-card">
+        <h2 id="question-text" class="question-text">ここに問題文が表示されます</h2>
+      </div>
+
+      <div id="choices-grid" class="choices-grid">
+        <!-- JSで4択ボタンを生成 -->
+      </div>
+
+      <!-- 正解発表＆解説パネル -->
+      <div id="reveal-panel" class="card reveal-panel hidden">
+        <div class="reveal-header">
+          <div id="reveal-status" class="reveal-status"></div>
+          <div id="reveal-points" class="reveal-points"></div>
+        </div>
+        <p id="reveal-explanation" class="reveal-explanation"></p>
+        <div class="reveal-footer">
+          <span id="reveal-next-hint" class="hint-text"></span>
+          <button id="btn-next-step" class="btn btn-primary host-only" type="button">次へ進む →</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. 中間ランキング画面 -->
+    <section id="view-leaderboard" class="view">
+      <div class="card leaderboard-card">
+        <div class="section-head">
+          <h2>🏆 現在のランキング</h2>
+          <span id="leaderboard-progress" class="pill"></span>
+        </div>
+        <ol id="leaderboard-list" class="ranking-list"></ol>
+        <div class="leaderboard-actions">
+          <span id="leaderboard-hint" class="hint-text">次の問題へ進みます...</span>
+          <button id="btn-next-question" class="btn btn-primary btn-lg host-only" type="button">次の問題へ →</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. 最終結果（表彰台）画面 -->
+    <section id="view-results" class="view">
+      <div class="card results-card">
+        <span class="hero-pill">FINAL RESULTS</span>
+        <h2 class="results-title">🎉 最終結果発表！</h2>
+
+        <div id="podium" class="podium"></div>
+
+        <ol id="final-ranking-list" class="ranking-list"></ol>
+
+        <div class="results-actions">
+          <button id="btn-play-again" class="btn btn-primary btn-lg host-only" type="button">🔄 もう一度遊ぶ</button>
+          <button id="btn-back-lobby" class="btn btn-ghost btn-lg host-only" type="button">ロビーへ戻る</button>
+          <button id="btn-results-leave" class="btn btn-danger-ghost btn-lg" type="button">ホームへ戻る</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 自作問題エディタ モーダル -->
+  <div id="editor-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="editor-title">
+    <div class="modal-backdrop" id="editor-backdrop"></div>
+    <div class="modal-dialog card">
+      <div class="modal-header">
+        <h2 id="editor-title">✏️ 自作問題エディタ</h2>
+        <button id="btn-close-editor" class="btn btn-ghost btn-sm" type="button">✕ 閉じる</button>
+      </div>
+
+      <div class="modal-body editor-layout">
+        <!-- 作成・編集フォーム -->
+        <form id="editor-form" class="editor-form">
+          <input type="hidden" id="ed-id" />
+          <div class="field-group">
+            <label for="ed-category">ジャンル</label>
+            <select id="ed-category">
+              <option value="custom">✏️ 自作問題</option>
+              <option value="general">💡 雑学・一般常識</option>
+              <option value="it">💻 IT・テクノロジー</option>
+              <option value="science">🔬 科学・自然</option>
+              <option value="world">🌍 地理・歴史</option>
+              <option value="culture">🎬 エンタメ・文化</option>
+            </select>
+          </div>
+
+          <div class="field-group">
+            <label for="ed-question">問題文 *</label>
+            <textarea id="ed-question" rows="2" required placeholder="例：日本で一番高い山はどれ？"></textarea>
+          </div>
+
+          <div class="choices-editor">
+            <label>選択肢（正解にチェックを入れてください）*</label>
+            <div class="choice-edit-row">
+              <input type="radio" name="ed-answer" value="0" checked />
+              <input type="text" id="ed-choice-0" required placeholder="選択肢 1" />
+            </div>
+            <div class="choice-edit-row">
+              <input type="radio" name="ed-answer" value="1" />
+              <input type="text" id="ed-choice-1" required placeholder="選択肢 2" />
+            </div>
+            <div class="choice-edit-row">
+              <input type="radio" name="ed-answer" value="2" />
+              <input type="text" id="ed-choice-2" required placeholder="選択肢 3" />
+            </div>
+            <div class="choice-edit-row">
+              <input type="radio" name="ed-answer" value="3" />
+              <input type="text" id="ed-choice-3" required placeholder="選択肢 4" />
+            </div>
+          </div>
+
+          <div class="field-group">
+            <label for="ed-explanation">解説（任意）</label>
+            <input type="text" id="ed-explanation" placeholder="例：富士山の標高は3,776mです。" />
+          </div>
+
+          <div class="editor-form-actions">
+            <button type="submit" class="btn btn-primary" id="ed-submit-btn">＋ 問題を追加</button>
+            <button type="button" class="btn btn-ghost hidden" id="ed-cancel-edit">編集キャンセル</button>
+          </div>
+        </form>
+
+        <!-- 自作問題一覧＆JSON入出力 -->
+        <div class="editor-list-pane">
+          <div class="section-head">
+            <h3>保存済みの自作問題 (<span id="ed-count">0</span>問)</h3>
+            <div class="io-buttons">
+              <button type="button" id="btn-export-json" class="btn btn-ghost btn-xs">⬇ 書出</button>
+              <label class="btn btn-ghost btn-xs file-btn">
+                ⬆ 読込
+                <input type="file" id="input-import-json" accept=".json" hidden />
+              </label>
+            </div>
+          </div>
+          <ul id="ed-question-list" class="ed-question-list"></ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="js/game.js"></script>
+</body>
+</html>
