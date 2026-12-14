@@ -68,6 +68,11 @@ class SoundEngine {
     this.playTone(880, 0.25, 'triangle', 0.18);
   }
 
+  buzzer() {
+    this.playTone(1046.5, 0.08, 'square', 0.14, 0);
+    this.playTone(1318.5, 0.22, 'triangle', 0.18, 0.06);
+  }
+
   correct() {
     this.playTone(587.33, 0.11, 'sine', 0.16, 0);
     this.playTone(880, 0.24, 'sine', 0.18, 0.09);

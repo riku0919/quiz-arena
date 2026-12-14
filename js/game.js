@@ -23,6 +23,7 @@ const state = {
   myName: localStorage.getItem('quiz_party_name') || '',
   myAvatar: localStorage.getItem('quiz_party_avatar') || AVATARS[0],
   mode: 'online', // 'online' | 'local'
+  createGameMode: 'all_answer', // 'all_answer' | 'buzzer'
   createDifficulty: 'all', // ルーム作成前にホーム画面で選択した難易度
   role: null, // 'host' | 'client' | null
   roomCode: null,
@@ -31,6 +32,7 @@ const state = {
   // 同期されるゲーム状態
   phase: 'HOME', // HOME | LOBBY | COUNTDOWN | QUESTION | REVEAL | LEADERBOARD | RESULTS
   settings: {
+    gameMode: 'all_answer',
     category: 'all',
     difficulty: 'all',
     count: '10',
@@ -39,7 +41,7 @@ const state = {
   players: [], // { id, name, avatar, isHost, isBot, score, streak, lastDelta, answered }
   questionIndex: 0,
   totalQuestions: 0,
-  currentQuestion: null, // { category, question, choices, timeLimit, startedAt }
+  currentQuestion: null, // { category, difficulty, gameMode, question, choices, timeLimit, startedAt }
   mySelectedChoice: null,
   lastReveal: null,
 
@@ -49,6 +51,18 @@ const state = {
   hostQuestionStartedAt: 0,
   hostTimerId: null,
   hostBotTimers: [],
+
+  // 早押しモード専用管理データ
+  buzzer: {
+    activePlayerId: null,
+    lockedOutIds: [],
+    shownChars: 0,
+    totalChars: 0,
+    charIntervalMs: 85,
+    typeIntervalId: null,
+    hostReadDoneTimer: null,
+    hostAnswerTimer: null,
+  },
 
   // クライアント側タイマー表示
   uiTimerInterval: null,
@@ -163,6 +177,17 @@ function bindEvents() {
     });
   });
 
+  // ルーム作成時の出題形式選択チップ
+  document.querySelectorAll('#create-gamemode-picker .diff-chip').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      sound.click();
+      state.createGameMode = btn.dataset.gamemode || 'all_answer';
+      document.querySelectorAll('#create-gamemode-picker .diff-chip').forEach((b) => {
+        b.classList.toggle('active', b === btn);
+      });
+    });
+  });
+
   // ルーム作成時の難易度選択チップ
   document.querySelectorAll('#create-difficulty-picker .diff-chip').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -226,10 +251,11 @@ function bindEvents() {
   });
 
   // 設定変更（ホストのみ）
-  ['setting-category', 'setting-difficulty', 'setting-count', 'setting-time'].forEach((id) => {
+  ['setting-game-mode', 'setting-category', 'setting-difficulty', 'setting-count', 'setting-time'].forEach((id) => {
     $(id).addEventListener('change', () => {
       if (state.role !== 'host') return;
       state.settings = {
+        gameMode: $('setting-game-mode').value,
         category: $('setting-category').value,
         difficulty: $('setting-difficulty').value,
         count: $('setting-count').value,
@@ -238,6 +264,11 @@ function bindEvents() {
       updateAvailableQuestionCount();
       broadcastLobbyState();
     });
+  });
+
+  // 早押しボタン
+  $('btn-buzz').addEventListener('click', () => {
+    triggerMyBuzz();
   });
 
   // ゲーム開始
@@ -274,10 +305,25 @@ function bindEvents() {
     leaveRoom();
   });
 
-  // キーボード 1〜4 で早押し回答
+  // キーボード操作（早押し: Space/Enter、4択回答: 1〜4）
   window.addEventListener('keydown', (e) => {
-    if (state.phase !== 'QUESTION' || state.mySelectedChoice !== null) return;
+    if (state.phase !== 'QUESTION') return;
     if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
+
+    if (state.currentQuestion?.gameMode === 'buzzer') {
+      if ((e.code === 'Space' || e.key === 'Enter') && state.buzzer.activePlayerId === null) {
+        e.preventDefault();
+        triggerMyBuzz();
+        return;
+      }
+      if (state.buzzer.activePlayerId === state.myId && state.mySelectedChoice === null) {
+        const idx = ['1', '2', '3', '4'].indexOf(e.key);
+        if (idx !== -1) submitMyAnswer(idx);
+      }
+      return;
+    }
+
+    if (state.mySelectedChoice !== null) return;
     const idx = ['1', '2', '3', '4'].indexOf(e.key);
     if (idx !== -1) {
       submitMyAnswer(idx);
@@ -324,8 +370,10 @@ function createRoom() {
       answered: false,
     },
   ];
+  $('setting-game-mode').value = state.createGameMode;
   $('setting-difficulty').value = state.createDifficulty;
   state.settings = {
+    gameMode: state.createGameMode,
     category: $('setting-category').value,
     difficulty: state.createDifficulty,
     count: $('setting-count').value,
@@ -401,6 +449,7 @@ function joinRoom() {
 function leaveRoom() {
   clearHostTimers();
   clearUiTimer();
+  clearBuzzerTyping();
   stopConfetti();
   state.network?.destroy();
   state.network = null;
@@ -448,7 +497,13 @@ function handleHostReceiveMessage(clientId, msg) {
     }
     broadcastLobbyState();
   } else if (msg.type === 'ANSWER') {
-    hostRecordAnswer(clientId, msg.choiceIndex);
+    if (state.settings.gameMode === 'buzzer') {
+      hostHandleBuzzerAnswer(clientId, msg.choiceIndex);
+    } else {
+      hostRecordAnswer(clientId, msg.choiceIndex);
+    }
+  } else if (msg.type === 'BUZZ') {
+    hostHandleBuzz(clientId);
   }
 }
 
@@ -559,6 +614,7 @@ function hostSendQuestion() {
     type: 'QUESTION',
     questionIndex: state.questionIndex,
     totalQuestions: state.totalQuestions,
+    gameMode: state.settings.gameMode || 'all_answer',
     category: q.category,
     difficulty: q.difficulty,
     question: q.question,
@@ -566,6 +622,18 @@ function hostSendQuestion() {
     timeLimit: state.settings.timeLimit,
     totalPlayers: state.players.length,
   };
+
+  if (payload.gameMode === 'buzzer') {
+    state.buzzer.activePlayerId = null;
+    state.buzzer.lockedOutIds = [];
+    state.buzzer.shownChars = 0;
+    state.buzzer.totalChars = q.question.length;
+
+    state.network.broadcast(payload);
+    applyQuestion(payload);
+    hostStartBuzzerReadingPhase(0);
+    return;
+  }
 
   state.network.broadcast(payload);
   applyQuestion(payload);
@@ -752,8 +820,214 @@ function clearHostTimers() {
     clearTimeout(state.hostTimerId);
     state.hostTimerId = null;
   }
+  if (state.buzzer.hostReadDoneTimer) {
+    clearTimeout(state.buzzer.hostReadDoneTimer);
+    state.buzzer.hostReadDoneTimer = null;
+  }
+  if (state.buzzer.hostAnswerTimer) {
+    clearTimeout(state.buzzer.hostAnswerTimer);
+    state.buzzer.hostAnswerTimer = null;
+  }
   state.hostBotTimers.forEach((t) => clearTimeout(t));
   state.hostBotTimers = [];
+}
+
+// ==========================================
+// 早押しクイズ専用：ホスト制御ロジック
+// ==========================================
+function hostStartBuzzerReadingPhase(fromChars) {
+  clearHostTimers();
+  const q = state.hostDeck[state.questionIndex];
+  const remainChars = Math.max(0, q.question.length - fromChars);
+  const readRemainMs = remainChars * state.buzzer.charIntervalMs;
+  const postReadWaitMs = 8000; // 全文表示後8秒間誰も押さなければスルー
+
+  // CPUボットの早押しを予約
+  scheduleBotBuzzes(q, fromChars, readRemainMs);
+
+  // スルー（時間切れ）タイマー
+  state.buzzer.hostReadDoneTimer = setTimeout(() => {
+    if (state.phase === 'QUESTION' && state.buzzer.activePlayerId === null) {
+      hostFinishBuzzerQuestion(null, null);
+    }
+  }, readRemainMs + postReadWaitMs);
+}
+
+function scheduleBotBuzzes(q, fromChars, readRemainMs) {
+  const eligibleBots = state.players.filter(
+    (p) => p.isBot && !state.buzzer.lockedOutIds.includes(p.id)
+  );
+  eligibleBots.forEach((bot) => {
+    const minDelay = Math.max(1100, Math.floor(readRemainMs * 0.45));
+    const maxDelay = Math.max(minDelay + 1200, readRemainMs + 4200);
+    const delay = Math.floor(minDelay + Math.random() * (maxDelay - minDelay));
+    const t = setTimeout(() => {
+      if (state.phase !== 'QUESTION' || state.buzzer.activePlayerId !== null) return;
+      if (state.buzzer.lockedOutIds.includes(bot.id)) return;
+      hostHandleBuzz(bot.id);
+    }, delay);
+    state.hostBotTimers.push(t);
+  });
+}
+
+function hostHandleBuzz(playerId) {
+  if (state.phase !== 'QUESTION' || state.settings.gameMode !== 'buzzer') return;
+  if (state.buzzer.activePlayerId !== null) return;
+  if (state.buzzer.lockedOutIds.includes(playerId)) return;
+
+  const player = state.players.find((p) => p.id === playerId);
+  if (!player) return;
+
+  clearHostTimers();
+  state.buzzer.activePlayerId = playerId;
+
+  const answerTimeSec = 5;
+  const payload = {
+    type: 'BUZZ_CLAIMED',
+    playerId,
+    playerName: player.name,
+    playerAvatar: player.avatar,
+    shownChars: state.buzzer.shownChars,
+    answerTimeSec,
+  };
+  state.network.broadcast(payload);
+  applyBuzzClaimed(payload);
+
+  // 回答者がCPUボットなら1.1〜2.3秒後に自動回答
+  if (player.isBot) {
+    const q = state.hostDeck[state.questionIndex];
+    const botDelay = Math.floor(1100 + Math.random() * 1200);
+    const t = setTimeout(() => {
+      if (state.phase !== 'QUESTION' || state.buzzer.activePlayerId !== playerId) return;
+      const isSmart = Math.random() < 0.7;
+      let choice = q.answerIndex;
+      if (!isSmart) {
+        const wrongs = [0, 1, 2, 3].filter((i) => i !== q.answerIndex);
+        choice = wrongs[Math.floor(Math.random() * wrongs.length)];
+      }
+      hostHandleBuzzerAnswer(playerId, choice);
+    }, botDelay);
+    state.hostBotTimers.push(t);
+  }
+
+  // 5秒以内に回答できなければお手つきタイムアウト
+  state.buzzer.hostAnswerTimer = setTimeout(() => {
+    if (state.phase === 'QUESTION' && state.buzzer.activePlayerId === playerId) {
+      hostHandleBuzzerAnswer(playerId, null);
+    }
+  }, answerTimeSec * 1000 + 150);
+}
+
+function hostHandleBuzzerAnswer(playerId, choiceIndex) {
+  if (state.phase !== 'QUESTION' || state.settings.gameMode !== 'buzzer') return;
+  if (state.buzzer.activePlayerId !== playerId) return;
+
+  clearHostTimers();
+  const q = state.hostDeck[state.questionIndex];
+  const player = state.players.find((p) => p.id === playerId);
+  if (!player) return;
+
+  if (choiceIndex === q.answerIndex) {
+    // 正解！残文字数割合に応じた早押しボーナス
+    const unreadRatio = Math.max(
+      0,
+      1 - state.buzzer.shownChars / Math.max(1, q.question.length)
+    );
+    const basePoints = 600;
+    const speedBonus = Math.round(unreadRatio * 600);
+    player.streak += 1;
+    const comboBonus = player.streak >= 2 ? Math.min(500, (player.streak - 1) * 100) : 0;
+    const gained = basePoints + speedBonus + comboBonus;
+    player.score += gained;
+    player.lastDelta = gained;
+
+    hostFinishBuzzerQuestion(player, {
+      playerId: player.id,
+      playerName: player.name,
+      playerAvatar: player.avatar,
+      correct: true,
+      choiceIndex,
+      gained,
+      basePoints,
+      speedBonus,
+      comboBonus,
+      streak: player.streak,
+    });
+    return;
+  }
+
+  // お手つき（誤答 or 時間切れ）
+  const penalty = 200;
+  player.score = Math.max(0, player.score - penalty);
+  player.streak = 0;
+  player.lastDelta = -penalty;
+  state.buzzer.lockedOutIds.push(playerId);
+  state.buzzer.activePlayerId = null;
+
+  const remainingPlayers = state.players.filter(
+    (p) => !state.buzzer.lockedOutIds.includes(p.id)
+  );
+
+  if (remainingPlayers.length === 0) {
+    // 全員お手つき → 正解発表へ
+    hostFinishBuzzerQuestion(null, null);
+    return;
+  }
+
+  // 他のプレイヤーへリバウンド再開
+  const wrongPayload = {
+    type: 'BUZZ_WRONG',
+    playerId,
+    playerName: player.name,
+    choiceIndex,
+    penalty,
+    lockedOutIds: [...state.buzzer.lockedOutIds],
+    players: state.players,
+    resumeFromChars: state.buzzer.shownChars,
+  };
+  state.network.broadcast(wrongPayload);
+  applyBuzzWrong(wrongPayload);
+  hostStartBuzzerReadingPhase(state.buzzer.shownChars);
+}
+
+function hostFinishBuzzerQuestion(winner, winnerRes) {
+  clearHostTimers();
+  const q = state.hostDeck[state.questionIndex];
+  const distribution = [0, 0, 0, 0];
+  const playerResults = {};
+
+  state.players.forEach((p) => {
+    if (winner && p.id === winner.id && winnerRes) {
+      distribution[winnerRes.choiceIndex]++;
+      playerResults[p.id] = winnerRes;
+    } else {
+      const wasLockedOut = state.buzzer.lockedOutIds.includes(p.id);
+      if (!wasLockedOut) p.lastDelta = 0;
+      playerResults[p.id] = {
+        correct: false,
+        choiceIndex: null,
+        gained: wasLockedOut ? -200 : 0,
+        lockedOut: wasLockedOut,
+        streak: p.streak,
+      };
+    }
+  });
+
+  const isLast = state.questionIndex + 1 >= state.totalQuestions;
+  const payload = {
+    type: 'REVEAL',
+    gameMode: 'buzzer',
+    answerIndex: q.answerIndex,
+    fullQuestion: q.question,
+    explanation: q.explanation,
+    distribution,
+    playerResults,
+    buzzerWinner: winnerRes,
+    players: state.players,
+    isLast,
+  };
+  state.network.broadcast(payload);
+  applyReveal(payload);
 }
 
 function sortedPlayers() {
@@ -793,6 +1067,12 @@ function handleClientReceiveMessage(msg) {
     case 'ANSWER_COUNT':
       updateAnsweredCountUI(msg.answeredCount, msg.totalPlayers);
       break;
+    case 'BUZZ_CLAIMED':
+      applyBuzzClaimed(msg);
+      break;
+    case 'BUZZ_WRONG':
+      applyBuzzWrong(msg);
+      break;
     case 'REVEAL':
       applyReveal(msg);
       break;
@@ -829,6 +1109,7 @@ function renderLobby() {
   $('lobby-player-count').textContent = String(state.players.length);
 
   // 設定の同期
+  $('setting-game-mode').value = state.settings.gameMode || 'all_answer';
   $('setting-category').value = state.settings.category;
   $('setting-difficulty').value = state.settings.difficulty || 'all';
   $('setting-count').value = String(state.settings.count);
@@ -890,6 +1171,7 @@ function applyCountdown(msg) {
 
 function applyQuestion(msg) {
   clearUiTimer();
+  clearBuzzerTyping();
   state.currentQuestion = msg;
   state.mySelectedChoice = null;
   state.lastTickSecond = null;
@@ -902,9 +1184,7 @@ function applyQuestion(msg) {
   const diffBadge = $('quiz-difficulty');
   diffBadge.textContent = `${diffMeta.icon} ${diffMeta.short}`;
   diffBadge.className = `pill pill-diff-${diffId}`;
-  $('question-text').textContent = msg.question;
   $('reveal-panel').classList.add('hidden');
-  updateAnsweredCountUI(0, msg.totalPlayers);
   updateMyScoreHUD();
 
   const grid = $('choices-grid');
@@ -923,9 +1203,36 @@ function applyQuestion(msg) {
     grid.appendChild(btn);
   });
 
+  if (msg.gameMode === 'buzzer') {
+    state.buzzer.activePlayerId = null;
+    state.buzzer.lockedOutIds = [];
+    state.buzzer.shownChars = 0;
+    state.buzzer.totalChars = msg.question.length;
+
+    $('buzzer-area').classList.remove('hidden');
+    $('btn-buzz').classList.remove('hidden');
+    $('buzzer-status-banner').classList.add('hidden');
+    $('choices-grid').classList.add('hidden');
+    $('quiz-answered-count').textContent = '🚨 早押し受付中';
+    updateBuzzButtonState();
+    startBuzzerTyping(msg.question, 0);
+    return;
+  }
+
+  $('buzzer-area').classList.add('hidden');
+  $('choices-grid').classList.remove('hidden');
+  $('question-text').classList.remove('typing');
+  $('question-text').textContent = msg.question;
+  updateAnsweredCountUI(0, msg.totalPlayers);
+
   // タイマー開始
+  startCountdownBar(msg.timeLimit);
+}
+
+function startCountdownBar(seconds) {
+  clearUiTimer();
   const startedAt = Date.now();
-  const limitMs = msg.timeLimit * 1000;
+  const limitMs = seconds * 1000;
   const circle = $('timer-circle');
   const fill = $('timer-bar-fill');
   circle.classList.remove('urgent');
@@ -958,8 +1265,126 @@ function applyQuestion(msg) {
   state.uiTimerInterval = setInterval(updateTimer, 80);
 }
 
+function startBuzzerTyping(fullText, fromChars) {
+  clearBuzzerTyping();
+  state.buzzer.shownChars = fromChars;
+  const qEl = $('question-text');
+  qEl.classList.add('typing');
+  qEl.textContent = fullText.slice(0, fromChars);
+
+  const fill = $('timer-bar-fill');
+  $('timer-circle').classList.remove('urgent');
+  fill.classList.remove('urgent');
+  $('timer-text').textContent = '🚨';
+  fill.style.width = `${Math.min(100, (fromChars / Math.max(1, fullText.length)) * 100)}%`;
+
+  if (fromChars >= fullText.length) {
+    qEl.classList.remove('typing');
+    startCountdownBar(8);
+    return;
+  }
+
+  state.buzzer.typeIntervalId = setInterval(() => {
+    state.buzzer.shownChars += 1;
+    qEl.textContent = fullText.slice(0, state.buzzer.shownChars);
+    fill.style.width = `${Math.min(100, (state.buzzer.shownChars / Math.max(1, fullText.length)) * 100)}%`;
+    if (state.buzzer.shownChars >= fullText.length) {
+      clearBuzzerTyping();
+      qEl.classList.remove('typing');
+      startCountdownBar(8);
+    }
+  }, state.buzzer.charIntervalMs);
+}
+
+function clearBuzzerTyping() {
+  if (state.buzzer.typeIntervalId) {
+    clearInterval(state.buzzer.typeIntervalId);
+    state.buzzer.typeIntervalId = null;
+  }
+}
+
+function triggerMyBuzz() {
+  if (state.phase !== 'QUESTION' || state.currentQuestion?.gameMode !== 'buzzer') return;
+  if (state.buzzer.activePlayerId !== null) return;
+  if (state.buzzer.lockedOutIds.includes(state.myId)) return;
+
+  if (state.role === 'host') {
+    hostHandleBuzz(state.myId);
+  } else {
+    state.network?.send({ type: 'BUZZ' });
+  }
+}
+
+function updateBuzzButtonState() {
+  const btn = $('btn-buzz');
+  const isLocked = state.buzzer.lockedOutIds.includes(state.myId);
+  const someoneActive = state.buzzer.activePlayerId !== null;
+  btn.disabled = isLocked || someoneActive;
+  if (isLocked) {
+    btn.querySelector('.buzz-main').textContent = 'お手つき済';
+    btn.querySelector('.buzz-sub').textContent = 'この問題は回答できません';
+  } else if (someoneActive) {
+    btn.querySelector('.buzz-main').textContent = '回答中...';
+    btn.querySelector('.buzz-sub').textContent = '結果をお待ちください';
+  } else {
+    btn.querySelector('.buzz-main').textContent = '早押し！';
+    btn.querySelector('.buzz-sub').textContent = 'クリック または Space / Enter キー';
+  }
+}
+
+function applyBuzzClaimed(msg) {
+  clearBuzzerTyping();
+  sound.buzzer();
+  state.buzzer.activePlayerId = msg.playerId;
+  state.buzzer.shownChars = msg.shownChars;
+  state.mySelectedChoice = null;
+  $('question-text').classList.remove('typing');
+  $('question-text').textContent = state.currentQuestion.question.slice(0, msg.shownChars) + (msg.shownChars < state.currentQuestion.question.length ? '／' : '');
+
+  const isMe = msg.playerId === state.myId;
+  const banner = $('buzzer-status-banner');
+  banner.classList.remove('hidden', 'is-you', 'is-penalty');
+  banner.classList.add(isMe ? 'is-you' : 'active');
+  banner.textContent = isMe
+    ? `⚡ あなたが回答権を獲得！${msg.answerTimeSec}秒以内に4択を選んでください！`
+    : `⚡ ${msg.playerAvatar} ${msg.playerName} さんが早押し！回答中...`;
+
+  $('quiz-answered-count').textContent = `⚡ ${msg.playerName} 回答中`;
+  $('btn-buzz').classList.add('hidden');
+  $('choices-grid').classList.remove('hidden');
+
+  document.querySelectorAll('.choice-btn').forEach((btn) => {
+    btn.disabled = !isMe;
+    btn.classList.remove('selected', 'dimmed', 'correct');
+  });
+
+  startCountdownBar(msg.answerTimeSec);
+}
+
+function applyBuzzWrong(msg) {
+  clearUiTimer();
+  sound.wrong();
+  state.players = msg.players;
+  state.buzzer.activePlayerId = null;
+  state.buzzer.lockedOutIds = msg.lockedOutIds;
+  updateMyScoreHUD();
+
+  const banner = $('buzzer-status-banner');
+  banner.classList.remove('hidden', 'is-you');
+  banner.classList.add('is-penalty');
+  banner.textContent = `❌ ${msg.playerName} さんがお手つき（-${msg.penalty} pts）！他のプレイヤーは早押しチャンス！`;
+
+  $('quiz-answered-count').textContent = '🚨 早押し再開！';
+  $('choices-grid').classList.add('hidden');
+  $('btn-buzz').classList.remove('hidden');
+  updateBuzzButtonState();
+
+  startBuzzerTyping(state.currentQuestion.question, msg.resumeFromChars);
+}
+
 function submitMyAnswer(choiceIndex) {
   if (state.phase !== 'QUESTION' || state.mySelectedChoice !== null) return;
+  if (state.currentQuestion?.gameMode === 'buzzer' && state.buzzer.activePlayerId !== state.myId) return;
   state.mySelectedChoice = choiceIndex;
   sound.click();
 
@@ -970,7 +1395,11 @@ function submitMyAnswer(choiceIndex) {
   });
 
   if (state.role === 'host') {
-    hostRecordAnswer(state.myId, choiceIndex);
+    if (state.settings.gameMode === 'buzzer') {
+      hostHandleBuzzerAnswer(state.myId, choiceIndex);
+    } else {
+      hostRecordAnswer(state.myId, choiceIndex);
+    }
   } else {
     state.network?.send({ type: 'ANSWER', choiceIndex });
   }
@@ -987,10 +1416,18 @@ function updateMyScoreHUD() {
 
 function applyReveal(msg) {
   clearUiTimer();
+  clearBuzzerTyping();
   state.phase = 'REVEAL';
   state.players = msg.players;
   state.lastReveal = msg;
   updateMyScoreHUD();
+
+  if (msg.gameMode === 'buzzer') {
+    $('question-text').classList.remove('typing');
+    if (msg.fullQuestion) $('question-text').textContent = msg.fullQuestion;
+    $('buzzer-area').classList.add('hidden');
+    $('choices-grid').classList.remove('hidden');
+  }
 
   const totalAnswers = msg.distribution.reduce((a, b) => a + b, 0);
 
@@ -1014,7 +1451,29 @@ function applyReveal(msg) {
   const statusEl = $('reveal-status');
   const ptsEl = $('reveal-points');
 
-  if (myRes?.correct) {
+  if (msg.gameMode === 'buzzer') {
+    if (msg.buzzerWinner) {
+      const w = msg.buzzerWinner;
+      if (w.playerId === state.myId) {
+        sound.correct();
+        statusEl.textContent = `⭕ 早押し正解！${w.streak >= 2 ? ` 🔥 ${w.streak}連続！` : ''}`;
+        statusEl.className = 'reveal-status ok';
+        const bd = [`基本 +${w.basePoints}`, `早押し +${w.speedBonus}`];
+        if (w.comboBonus > 0) bd.push(`コンボ +${w.comboBonus}`);
+        ptsEl.textContent = `+${w.gained} pts（${bd.join(' / ')}）`;
+      } else {
+        sound.wrong();
+        statusEl.textContent = `⚡ ${w.playerAvatar} ${w.playerName} さんが早押し正解！`;
+        statusEl.className = 'reveal-status';
+        ptsEl.textContent = myRes?.lockedOut ? '-200 pts（お手つき）' : '+0 pts';
+      }
+    } else {
+      sound.wrong();
+      statusEl.textContent = '⏰ 正解者なし（スルー／全員お手つき）';
+      statusEl.className = 'reveal-status ng';
+      ptsEl.textContent = myRes?.lockedOut ? '-200 pts（お手つき）' : '+0 pts';
+    }
+  } else if (myRes?.correct) {
     sound.correct();
     statusEl.textContent = `⭕ 正解！${myRes.streak >= 2 ? ` 🔥 ${myRes.streak}連続コンボ！` : ''}`;
     statusEl.className = 'reveal-status ok';

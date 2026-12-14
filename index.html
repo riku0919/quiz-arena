@@ -61,8 +61,13 @@
         <div class="card action-card">
           <div class="card-icon">👑</div>
           <h2>ルームをつくる</h2>
-          <p>ホストとして部屋を作成し、難易度やジャンルを選んでみんなを招待します。</p>
+          <p>ホストとして部屋を作成し、形式や難易度を選んでみんなを招待します。</p>
           <div class="create-difficulty-box">
+            <span class="create-diff-label">出題形式</span>
+            <div id="create-gamemode-picker" class="diff-chip-group" role="group" aria-label="出題形式">
+              <button type="button" class="diff-chip active" data-gamemode="all_answer">📝 全員4択</button>
+              <button type="button" class="diff-chip" data-gamemode="buzzer">🚨 早押しクイズ</button>
+            </div>
             <span class="create-diff-label">難易度を選ぶ</span>
             <div id="create-difficulty-picker" class="diff-chip-group" role="group" aria-label="ルームの難易度">
               <button type="button" class="diff-chip diff-chip-full active" data-diff="all">🎯 ミックス（全難易度）</button>
@@ -123,6 +128,13 @@
             <h3>ゲーム設定</h3>
           </div>
           <div class="settings-form">
+            <div class="field-group">
+              <label for="setting-game-mode">出題形式</label>
+              <select id="setting-game-mode" class="host-control">
+                <option value="all_answer" selected>📝 全員4択（スピード勝負）</option>
+                <option value="buzzer">🚨 早押しクイズ（1文字ずつ出題・先着回答権）</option>
+              </select>
+            </div>
             <div class="field-group">
               <label for="setting-category">出題ジャンル</label>
               <select id="setting-category" class="host-control"></select>
@@ -194,6 +206,16 @@
 
       <div class="card question-card">
         <h2 id="question-text" class="question-text">ここに問題文が表示されます</h2>
+      </div>
+
+      <!-- 早押しクイズ専用パネル -->
+      <div id="buzzer-area" class="buzzer-area hidden">
+        <div id="buzzer-status-banner" class="buzzer-status-banner hidden"></div>
+        <button id="btn-buzz" class="btn-buzz" type="button">
+          <span class="buzz-icon">🚨</span>
+          <span class="buzz-main">早押し！</span>
+          <span class="buzz-sub">クリック または Space / Enter キー</span>
+        </button>
       </div>
 
       <div id="choices-grid" class="choices-grid">

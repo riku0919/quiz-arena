@@ -787,6 +787,100 @@ select:disabled {
   line-height: 1.45;
 }
 
+.question-text.typing::after {
+  content: '▍';
+  color: var(--accent);
+  margin-left: 2px;
+  animation: blinkCursor 0.7s steps(1) infinite;
+}
+
+@keyframes blinkCursor {
+  50% { opacity: 0; }
+}
+
+/* 早押しボタンエリア */
+.buzzer-area {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.buzzer-status-banner {
+  width: 100%;
+  padding: 12px 18px;
+  border-radius: 12px;
+  text-align: center;
+  font-weight: 800;
+  font-size: 1.05rem;
+  background: rgba(99, 102, 241, 0.22);
+  border: 1px solid rgba(129, 140, 248, 0.5);
+  color: #e0e7ff;
+}
+
+.buzzer-status-banner.is-you {
+  background: rgba(34, 197, 94, 0.22);
+  border-color: rgba(74, 222, 128, 0.6);
+  color: #bbf7d0;
+}
+
+.buzzer-status-banner.is-penalty {
+  background: rgba(239, 68, 68, 0.22);
+  border-color: rgba(248, 113, 113, 0.55);
+  color: #fecaca;
+}
+
+.btn-buzz {
+  width: min(100%, 420px);
+  padding: 24px 28px;
+  border-radius: 22px;
+  border: 3px solid rgba(255, 255, 255, 0.25);
+  background: radial-gradient(circle at 30% 25%, #ff5f5f, #dc2626 60%, #991b1b);
+  color: #fff;
+  font-family: inherit;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  box-shadow: 0 12px 35px rgba(239, 68, 68, 0.45), inset 0 2px 0 rgba(255, 255, 255, 0.35);
+  transition: transform 0.1s, filter 0.15s, box-shadow 0.15s;
+}
+
+.btn-buzz:hover:not(:disabled) {
+  transform: translateY(-2px) scale(1.015);
+  filter: brightness(1.08);
+  box-shadow: 0 16px 42px rgba(239, 68, 68, 0.6);
+}
+
+.btn-buzz:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+.btn-buzz:disabled {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: var(--border);
+  color: var(--muted);
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+.buzz-icon {
+  font-size: 2rem;
+}
+
+.buzz-main {
+  font-size: 1.7rem;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+}
+
+.buzz-sub {
+  font-size: 0.82rem;
+  opacity: 0.88;
+}
+
 .choices-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
