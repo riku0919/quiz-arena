@@ -1,9 +1,14 @@
-// 300問のデフォルト問題パック統合＆自作問題管理モジュール
+// 600問のデフォルト問題パック統合＆自作問題管理モジュール
 import { GENERAL_QUESTIONS } from './data/general.js';
 import { IT_QUESTIONS } from './data/it.js';
 import { SCIENCE_QUESTIONS } from './data/science.js';
 import { WORLD_QUESTIONS } from './data/world.js';
 import { CULTURE_QUESTIONS } from './data/culture.js';
+import { FOOD_QUESTIONS } from './data/food.js';
+import { SPORTS_QUESTIONS } from './data/sports.js';
+import { ANIME_GAME_QUESTIONS } from './data/anime_game.js';
+import { ANIMALS_QUESTIONS } from './data/animals.js';
+import { LANGUAGE_QUESTIONS } from './data/language.js';
 
 export const CATEGORIES = [
   { id: 'all', label: 'すべてのジャンル', icon: '🎲' },
@@ -12,6 +17,11 @@ export const CATEGORIES = [
   { id: 'science', label: '科学・自然', icon: '🔬' },
   { id: 'world', label: '地理・歴史', icon: '🌍' },
   { id: 'culture', label: 'エンタメ・文化', icon: '🎬' },
+  { id: 'food', label: '食べ物・料理', icon: '🍣' },
+  { id: 'sports', label: 'スポーツ', icon: '⚽' },
+  { id: 'anime_game', label: 'ゲーム・アニメ', icon: '🎮' },
+  { id: 'animals', label: '動物・生き物', icon: '🐾' },
+  { id: 'language', label: '言葉・漢字・ことわざ', icon: '📖' },
   { id: 'custom', label: '自作問題', icon: '✏️' },
 ];
 
@@ -28,6 +38,11 @@ export const DEFAULT_QUESTIONS = [
   ...SCIENCE_QUESTIONS,
   ...WORLD_QUESTIONS,
   ...CULTURE_QUESTIONS,
+  ...FOOD_QUESTIONS,
+  ...SPORTS_QUESTIONS,
+  ...ANIME_GAME_QUESTIONS,
+  ...ANIMALS_QUESTIONS,
+  ...LANGUAGE_QUESTIONS,
 ];
 
 const STORAGE_KEY = 'quiz_party_custom_questions_v1';

@@ -61,7 +61,17 @@
         <div class="card action-card">
           <div class="card-icon">👑</div>
           <h2>ルームをつくる</h2>
-          <p>ホストとして部屋を作成し、ルールや出題ジャンルを選んでみんなを招待します。</p>
+          <p>ホストとして部屋を作成し、難易度やジャンルを選んでみんなを招待します。</p>
+          <div class="create-difficulty-box">
+            <span class="create-diff-label">難易度を選ぶ</span>
+            <div id="create-difficulty-picker" class="diff-chip-group" role="group" aria-label="ルームの難易度">
+              <button type="button" class="diff-chip active" data-diff="all">🎯 ミックス</button>
+              <button type="button" class="diff-chip" data-diff="easy">🟢 初級</button>
+              <button type="button" class="diff-chip" data-diff="medium">🟡 中級</button>
+              <button type="button" class="diff-chip" data-diff="hard">🔴 上級</button>
+            </div>
+            <small id="create-question-avail" class="field-note"></small>
+          </div>
           <button id="btn-create-room" class="btn btn-primary btn-lg btn-block" type="button">ルームを作成</button>
         </div>
 
@@ -259,6 +269,11 @@
                 <option value="science">🔬 科学・自然</option>
                 <option value="world">🌍 地理・歴史</option>
                 <option value="culture">🎬 エンタメ・文化</option>
+                <option value="food">🍣 食べ物・料理</option>
+                <option value="sports">⚽ スポーツ</option>
+                <option value="anime_game">🎮 ゲーム・アニメ</option>
+                <option value="animals">🐾 動物・生き物</option>
+                <option value="language">📖 言葉・漢字・ことわざ</option>
               </select>
             </div>
             <div class="field-group">

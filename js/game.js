@@ -23,6 +23,7 @@ const state = {
   myName: localStorage.getItem('quiz_party_name') || '',
   myAvatar: localStorage.getItem('quiz_party_avatar') || AVATARS[0],
   mode: 'online', // 'online' | 'local'
+  createDifficulty: 'all', // ルーム作成前にホーム画面で選択した難易度
   role: null, // 'host' | 'client' | null
   roomCode: null,
   network: null,
@@ -125,6 +126,12 @@ function updateAvailableQuestionCount() {
   const diff = $('setting-difficulty').value || 'all';
   const count = getQuestionsByFilter(cat, diff).length;
   $('setting-question-avail').textContent = `この条件の登録問題数: ${count}問`;
+
+  const createCount = getQuestionsByFilter('all', state.createDifficulty).length;
+  const createAvailEl = $('create-question-avail');
+  if (createAvailEl) {
+    createAvailEl.textContent = `出題候補: ${createCount}問（ロビーでジャンル変更もOK）`;
+  }
 }
 
 function parseInviteUrl() {
@@ -153,6 +160,18 @@ function bindEvents() {
     btn.addEventListener('click', () => {
       sound.click();
       setMode(btn.dataset.mode);
+    });
+  });
+
+  // ルーム作成時の難易度選択チップ
+  document.querySelectorAll('#create-difficulty-picker .diff-chip').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      sound.click();
+      state.createDifficulty = btn.dataset.diff || 'all';
+      document.querySelectorAll('#create-difficulty-picker .diff-chip').forEach((b) => {
+        b.classList.toggle('active', b === btn);
+      });
+      updateAvailableQuestionCount();
     });
   });
 
@@ -305,9 +324,10 @@ function createRoom() {
       answered: false,
     },
   ];
+  $('setting-difficulty').value = state.createDifficulty;
   state.settings = {
     category: $('setting-category').value,
-    difficulty: $('setting-difficulty').value,
+    difficulty: state.createDifficulty,
     count: $('setting-count').value,
     timeLimit: Number($('setting-time').value),
   };
