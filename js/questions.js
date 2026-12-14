@@ -1,14 +1,24 @@
-// 600問のデフォルト問題パック統合＆自作問題管理モジュール
+// 1500問のデフォルト問題パック統合＆自作問題管理モジュール
 import { GENERAL_QUESTIONS } from './data/general.js';
+import { GENERAL_EXT_QUESTIONS } from './data/general_ext.js';
 import { IT_QUESTIONS } from './data/it.js';
+import { IT_EXT_QUESTIONS } from './data/it_ext.js';
 import { SCIENCE_QUESTIONS } from './data/science.js';
+import { SCIENCE_EXT_QUESTIONS } from './data/science_ext.js';
 import { WORLD_QUESTIONS } from './data/world.js';
+import { WORLD_EXT_QUESTIONS } from './data/world_ext.js';
 import { CULTURE_QUESTIONS } from './data/culture.js';
+import { CULTURE_EXT_QUESTIONS } from './data/culture_ext.js';
 import { FOOD_QUESTIONS } from './data/food.js';
+import { FOOD_EXT_QUESTIONS } from './data/food_ext.js';
 import { SPORTS_QUESTIONS } from './data/sports.js';
+import { SPORTS_EXT_QUESTIONS } from './data/sports_ext.js';
 import { ANIME_GAME_QUESTIONS } from './data/anime_game.js';
+import { ANIME_GAME_EXT_QUESTIONS } from './data/anime_game_ext.js';
 import { ANIMALS_QUESTIONS } from './data/animals.js';
+import { ANIMALS_EXT_QUESTIONS } from './data/animals_ext.js';
 import { LANGUAGE_QUESTIONS } from './data/language.js';
+import { LANGUAGE_EXT_QUESTIONS } from './data/language_ext.js';
 
 export const CATEGORIES = [
   { id: 'all', label: 'すべてのジャンル', icon: '🎲' },
@@ -34,15 +44,25 @@ export const DIFFICULTIES = [
 
 export const DEFAULT_QUESTIONS = [
   ...GENERAL_QUESTIONS,
+  ...GENERAL_EXT_QUESTIONS,
   ...IT_QUESTIONS,
+  ...IT_EXT_QUESTIONS,
   ...SCIENCE_QUESTIONS,
+  ...SCIENCE_EXT_QUESTIONS,
   ...WORLD_QUESTIONS,
+  ...WORLD_EXT_QUESTIONS,
   ...CULTURE_QUESTIONS,
+  ...CULTURE_EXT_QUESTIONS,
   ...FOOD_QUESTIONS,
+  ...FOOD_EXT_QUESTIONS,
   ...SPORTS_QUESTIONS,
+  ...SPORTS_EXT_QUESTIONS,
   ...ANIME_GAME_QUESTIONS,
+  ...ANIME_GAME_EXT_QUESTIONS,
   ...ANIMALS_QUESTIONS,
+  ...ANIMALS_EXT_QUESTIONS,
   ...LANGUAGE_QUESTIONS,
+  ...LANGUAGE_EXT_QUESTIONS,
 ];
 
 const STORAGE_KEY = 'quiz_party_custom_questions_v1';
