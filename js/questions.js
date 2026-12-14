@@ -16,6 +16,8 @@ import { GEOGRAPHY_QUESTIONS } from './data/geography.js';
 import { GEOGRAPHY_ADV_QUESTIONS } from './data/geography_adv.js';
 import { HISTORY_QUESTIONS } from './data/history.js';
 import { HISTORY_ADV_QUESTIONS } from './data/history_adv.js';
+import { MUSIC_QUESTIONS } from './data/music.js';
+import { MUSIC_ADV_QUESTIONS } from './data/music_adv.js';
 import { CULTURE_QUESTIONS } from './data/culture.js';
 import { CULTURE_EXT_QUESTIONS } from './data/culture_ext.js';
 import { CULTURE_EXP_QUESTIONS } from './data/culture_exp.js';
@@ -48,6 +50,7 @@ export const CATEGORIES = [
   { id: 'science', label: '科学・自然', icon: '🔬' },
   { id: 'geography', label: '地理', icon: '🗺️' },
   { id: 'history', label: '歴史', icon: '🏯' },
+  { id: 'music', label: '音楽', icon: '🎵' },
   { id: 'culture', label: 'エンタメ・文化', icon: '🎬' },
   { id: 'food', label: '食べ物・料理', icon: '🍣' },
   { id: 'sports', label: 'スポーツ', icon: '⚽' },
@@ -95,6 +98,8 @@ export const DEFAULT_QUESTIONS = [
   ...GEOGRAPHY_ADV_QUESTIONS,
   ...HISTORY_QUESTIONS,
   ...HISTORY_ADV_QUESTIONS,
+  ...MUSIC_QUESTIONS,
+  ...MUSIC_ADV_QUESTIONS,
   ...CULTURE_QUESTIONS,
   ...CULTURE_EXT_QUESTIONS,
   ...CULTURE_EXP_QUESTIONS,
