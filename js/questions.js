@@ -1,41 +1,52 @@
-// 3000問のデフォルト問題パック統合＆自作問題管理モジュール
+// 4400問のデフォルト問題パック統合＆自作問題管理モジュール（全11ジャンル × 各400問）
 import { GENERAL_QUESTIONS } from './data/general.js';
 import { GENERAL_EXT_QUESTIONS } from './data/general_ext.js';
 import { GENERAL_EXP_QUESTIONS } from './data/general_exp.js';
+import { GENERAL_PLUS_QUESTIONS } from './data/general_plus.js';
 import { IT_QUESTIONS } from './data/it.js';
 import { IT_EXT_QUESTIONS } from './data/it_ext.js';
 import { IT_EXP_QUESTIONS } from './data/it_exp.js';
+import { IT_PLUS_QUESTIONS } from './data/it_plus.js';
 import { SCIENCE_QUESTIONS } from './data/science.js';
 import { SCIENCE_EXT_QUESTIONS } from './data/science_ext.js';
 import { SCIENCE_EXP_QUESTIONS } from './data/science_exp.js';
-import { WORLD_QUESTIONS } from './data/world.js';
-import { WORLD_EXT_QUESTIONS } from './data/world_ext.js';
-import { WORLD_EXP_QUESTIONS } from './data/world_exp.js';
+import { SCIENCE_PLUS_QUESTIONS } from './data/science_plus.js';
+import { GEOGRAPHY_QUESTIONS } from './data/geography.js';
+import { GEOGRAPHY_ADV_QUESTIONS } from './data/geography_adv.js';
+import { HISTORY_QUESTIONS } from './data/history.js';
+import { HISTORY_ADV_QUESTIONS } from './data/history_adv.js';
 import { CULTURE_QUESTIONS } from './data/culture.js';
 import { CULTURE_EXT_QUESTIONS } from './data/culture_ext.js';
 import { CULTURE_EXP_QUESTIONS } from './data/culture_exp.js';
+import { CULTURE_PLUS_QUESTIONS } from './data/culture_plus.js';
 import { FOOD_QUESTIONS } from './data/food.js';
 import { FOOD_EXT_QUESTIONS } from './data/food_ext.js';
 import { FOOD_EXP_QUESTIONS } from './data/food_exp.js';
+import { FOOD_PLUS_QUESTIONS } from './data/food_plus.js';
 import { SPORTS_QUESTIONS } from './data/sports.js';
 import { SPORTS_EXT_QUESTIONS } from './data/sports_ext.js';
 import { SPORTS_EXP_QUESTIONS } from './data/sports_exp.js';
+import { SPORTS_PLUS_QUESTIONS } from './data/sports_plus.js';
 import { ANIME_GAME_QUESTIONS } from './data/anime_game.js';
 import { ANIME_GAME_EXT_QUESTIONS } from './data/anime_game_ext.js';
 import { ANIME_GAME_EXP_QUESTIONS } from './data/anime_game_exp.js';
+import { ANIME_GAME_PLUS_QUESTIONS } from './data/anime_game_plus.js';
 import { ANIMALS_QUESTIONS } from './data/animals.js';
 import { ANIMALS_EXT_QUESTIONS } from './data/animals_ext.js';
 import { ANIMALS_EXP_QUESTIONS } from './data/animals_exp.js';
+import { ANIMALS_PLUS_QUESTIONS } from './data/animals_plus.js';
 import { LANGUAGE_QUESTIONS } from './data/language.js';
 import { LANGUAGE_EXT_QUESTIONS } from './data/language_ext.js';
 import { LANGUAGE_EXP_QUESTIONS } from './data/language_exp.js';
+import { LANGUAGE_PLUS_QUESTIONS } from './data/language_plus.js';
 
 export const CATEGORIES = [
   { id: 'all', label: 'すべてのジャンル', icon: '🎲' },
   { id: 'general', label: '雑学・一般常識', icon: '💡' },
   { id: 'it', label: 'IT・テクノロジー', icon: '💻' },
   { id: 'science', label: '科学・自然', icon: '🔬' },
-  { id: 'world', label: '地理・歴史', icon: '🌍' },
+  { id: 'geography', label: '地理', icon: '🗺️' },
+  { id: 'history', label: '歴史', icon: '🏯' },
   { id: 'culture', label: 'エンタメ・文化', icon: '🎬' },
   { id: 'food', label: '食べ物・料理', icon: '🍣' },
   { id: 'sports', label: 'スポーツ', icon: '⚽' },
@@ -57,33 +68,43 @@ export const DEFAULT_QUESTIONS = [
   ...GENERAL_QUESTIONS,
   ...GENERAL_EXT_QUESTIONS,
   ...GENERAL_EXP_QUESTIONS,
+  ...GENERAL_PLUS_QUESTIONS,
   ...IT_QUESTIONS,
   ...IT_EXT_QUESTIONS,
   ...IT_EXP_QUESTIONS,
+  ...IT_PLUS_QUESTIONS,
   ...SCIENCE_QUESTIONS,
   ...SCIENCE_EXT_QUESTIONS,
   ...SCIENCE_EXP_QUESTIONS,
-  ...WORLD_QUESTIONS,
-  ...WORLD_EXT_QUESTIONS,
-  ...WORLD_EXP_QUESTIONS,
+  ...SCIENCE_PLUS_QUESTIONS,
+  ...GEOGRAPHY_QUESTIONS,
+  ...GEOGRAPHY_ADV_QUESTIONS,
+  ...HISTORY_QUESTIONS,
+  ...HISTORY_ADV_QUESTIONS,
   ...CULTURE_QUESTIONS,
   ...CULTURE_EXT_QUESTIONS,
   ...CULTURE_EXP_QUESTIONS,
+  ...CULTURE_PLUS_QUESTIONS,
   ...FOOD_QUESTIONS,
   ...FOOD_EXT_QUESTIONS,
   ...FOOD_EXP_QUESTIONS,
+  ...FOOD_PLUS_QUESTIONS,
   ...SPORTS_QUESTIONS,
   ...SPORTS_EXT_QUESTIONS,
   ...SPORTS_EXP_QUESTIONS,
+  ...SPORTS_PLUS_QUESTIONS,
   ...ANIME_GAME_QUESTIONS,
   ...ANIME_GAME_EXT_QUESTIONS,
   ...ANIME_GAME_EXP_QUESTIONS,
+  ...ANIME_GAME_PLUS_QUESTIONS,
   ...ANIMALS_QUESTIONS,
   ...ANIMALS_EXT_QUESTIONS,
   ...ANIMALS_EXP_QUESTIONS,
+  ...ANIMALS_PLUS_QUESTIONS,
   ...LANGUAGE_QUESTIONS,
   ...LANGUAGE_EXT_QUESTIONS,
   ...LANGUAGE_EXP_QUESTIONS,
+  ...LANGUAGE_PLUS_QUESTIONS,
 ];
 
 const STORAGE_KEY = 'quiz_party_custom_questions_v1';
